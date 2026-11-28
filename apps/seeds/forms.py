@@ -1,8 +1,13 @@
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django import forms
 
 from .models import SeedEntry, SeedImage, SeedRating
+from .units import UNIT_CHOICES, format_quantity_unit, unit_label
+
+
+def _format_quantity(quantity):
+    return f'{quantity:f}'.rstrip('0').rstrip('.') or '0'
 
 
 class MultipleFileInput(forms.ClearableFileInput):
@@ -24,6 +29,10 @@ class SeedEntryForm(forms.ModelForm):
     MAX_IMAGES = 3
     MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
+    unit = forms.ChoiceField(
+        choices=UNIT_CHOICES,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
     upload_images = MultipleImageField(
         required=False,
         label='Seed photos',
@@ -42,7 +51,7 @@ class SeedEntryForm(forms.ModelForm):
             'name',
             'kind',
             'offer_type',
-            'price',
+            'per_unit_price',
             'trade_for',
             'variety',
             'description',
@@ -57,10 +66,10 @@ class SeedEntryForm(forms.ModelForm):
                 'class': 'form-select',
                 'data-offer-type': '',
             }),
-            'price': forms.NumberInput(attrs={
+            'per_unit_price': forms.NumberInput(attrs={
                 'class': 'form-control',
-                'min': '0.01',
-                'step': '0.01',
+                'min': '0.000000000001',
+                'step': '0.000000000001',
                 'data-offer-price': '',
             }),
             'trade_for': forms.Textarea(attrs={
@@ -70,27 +79,51 @@ class SeedEntryForm(forms.ModelForm):
             }),
             'variety': forms.TextInput(attrs={'class': 'form-control'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
-            'quantity': forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
-            'unit': forms.TextInput(attrs={'class': 'form-control'}),
+            'quantity': forms.NumberInput(attrs={
+                'class': 'form-control',
+                'min': '0.001',
+                'step': '0.001',
+            }),
             'location': forms.TextInput(attrs={'class': 'form-control'}),
         }
         labels = {
             'offer_type': 'How are you offering these seeds?',
-            'price': 'Price (in your local currency)',
+            'per_unit_price': 'Price per unit (in your local currency)',
             'trade_for': 'What would you like in exchange?',
         }
         help_texts = {
-            'price': 'Price for the full quantity in this post.',
+            'per_unit_price': 'Price for each unit in the quantity field, such as 50 per kg.',
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self._original_quantity = self.instance.quantity if self.instance.pk else None
+        self._original_unit_price = self.instance.unit_price if self.instance.pk else None
         if self.instance.pk:
             self.fields['remove_images'].queryset = self.instance.images.all()
+            known_units = {
+                value
+                for _, group_choices in UNIT_CHOICES
+                for value, _ in group_choices
+            }
+            if self.instance.unit not in known_units:
+                self.fields['unit'].choices = [
+                    *self.fields['unit'].choices,
+                    ('Current unit (legacy)', [
+                        (self.instance.unit, f'Keep current unit: {self.instance.unit}'),
+                    ]),
+                ]
         self.fields['upload_images'].widget.attrs.update({
             'class': 'form-control',
             'accept': '.jpg,.jpeg,.png,.webp',
         })
+        if (
+            self.instance.pk
+            and self.instance.per_unit_price is None
+            and self.instance.price is not None
+            and self.instance.quantity
+        ):
+            self.initial['per_unit_price'] = self.instance.unit_price
 
     def clean(self):
         cleaned_data = super().clean()
@@ -113,24 +146,51 @@ class SeedEntryForm(forms.ModelForm):
 
         if kind != SeedEntry.Kind.HAVE:
             cleaned_data['offer_type'] = ''
-            cleaned_data['price'] = None
+            cleaned_data['per_unit_price'] = None
             cleaned_data['trade_for'] = ''
             return cleaned_data
 
         if not offer_type:
             self.add_error('offer_type', 'Choose sale, free, or trade for a seed you have.')
         elif offer_type == SeedEntry.OfferType.SALE:
-            if cleaned_data.get('price') is None:
-                self.add_error('price', 'Enter a price for seeds offered for sale.')
+            per_unit_price = cleaned_data.get('per_unit_price')
+            quantity = cleaned_data.get('quantity')
+            if per_unit_price is None:
+                self.add_error('per_unit_price', 'Enter a price per unit for seeds offered for sale.')
+            elif quantity is not None:
+                listing_total = (per_unit_price * quantity).quantize(
+                    Decimal('0.01'),
+                    rounding=ROUND_HALF_UP,
+                )
+                if listing_total < Decimal('0.01'):
+                    self.add_error('per_unit_price', 'The total listed price must be at least 0.01.')
+                elif listing_total > Decimal('99999999.99'):
+                    self.add_error('per_unit_price', 'The total listed price cannot exceed 99,999,999.99.')
             cleaned_data['trade_for'] = ''
         elif offer_type == SeedEntry.OfferType.FREE:
-            cleaned_data['price'] = None
+            cleaned_data['per_unit_price'] = None
             cleaned_data['trade_for'] = ''
         elif offer_type == SeedEntry.OfferType.TRADE:
-            cleaned_data['price'] = None
+            cleaned_data['per_unit_price'] = None
             if not cleaned_data.get('trade_for', '').strip():
                 self.add_error('trade_for', 'Describe what you would like in exchange.')
         return cleaned_data
+
+    def save(self, commit=True):
+        entry = super().save(commit=False)
+        if entry.offer_type == SeedEntry.OfferType.SALE and entry.per_unit_price is not None:
+            if (
+                not entry.pk
+                or entry.quantity != self._original_quantity
+                or entry.per_unit_price != self._original_unit_price
+            ):
+                entry.price = entry.price_for_quantity(entry.quantity)
+        else:
+            entry.price = None
+        if commit:
+            entry.save()
+            self.save_m2m()
+        return entry
 
     def save_images(self, entry):
         for image in self.cleaned_data['remove_images']:
@@ -140,11 +200,14 @@ class SeedEntryForm(forms.ModelForm):
 
 
 class SeedOrderForm(forms.Form):
-    quantity = forms.IntegerField(
-        min_value=1,
+    quantity = forms.DecimalField(
+        max_digits=13,
+        decimal_places=3,
+        min_value=Decimal('0.001'),
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
-            'min': 1,
+            'min': '0.001',
+            'step': '0.001',
         }),
     )
     delivery_address = forms.CharField(
@@ -161,16 +224,18 @@ class SeedOrderForm(forms.Form):
         self.entry = entry
         self.available_quantity = available_quantity
         self.fields['quantity'].widget.attrs['max'] = available_quantity
+        self.fields['quantity'].label = f'Quantity ({unit_label(entry.unit)})'
 
     def clean_quantity(self):
         quantity = self.cleaned_data['quantity']
         if quantity > self.available_quantity:
             raise forms.ValidationError(
-                f'Only {self.available_quantity} {self.entry.unit} are currently available.'
+                f'Only {_format_quantity(self.available_quantity)} '
+                f'{format_quantity_unit(self.available_quantity, self.entry.unit)} are currently available.'
             )
         if self.entry.price_for_quantity(quantity) < Decimal('0.01'):
             raise forms.ValidationError(
-                'Choose a larger quantity so the prorated total is at least 0.01.'
+                'Choose a larger quantity so the total is at least 0.01.'
             )
         return quantity
 
@@ -182,11 +247,14 @@ class SeedOrderForm(forms.Form):
 
 
 class SeedTradeRequestForm(forms.Form):
-    quantity = forms.IntegerField(
-        min_value=1,
+    quantity = forms.DecimalField(
+        max_digits=13,
+        decimal_places=3,
+        min_value=Decimal('0.001'),
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
-            'min': 1,
+            'min': '0.001',
+            'step': '0.001',
         }),
     )
     offer_description = forms.CharField(
@@ -203,12 +271,14 @@ class SeedTradeRequestForm(forms.Form):
         self.entry = entry
         self.available_quantity = available_quantity
         self.fields['quantity'].widget.attrs['max'] = available_quantity
+        self.fields['quantity'].label = f'Quantity ({unit_label(entry.unit)})'
 
     def clean_quantity(self):
         quantity = self.cleaned_data['quantity']
         if quantity > self.available_quantity:
             raise forms.ValidationError(
-                f'Only {self.available_quantity} {self.entry.unit} are currently available.'
+                f'Only {_format_quantity(self.available_quantity)} '
+                f'{format_quantity_unit(self.available_quantity, self.entry.unit)} are currently available.'
             )
         return quantity
 

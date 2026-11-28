@@ -1,4 +1,6 @@
 {% extends "theme/base.html" %}
+{% load seed_units %}
+
 {% block content %}
 <div class="container-xl">
   <div class="page-header d-print-none" aria-label="Page header">
@@ -16,15 +18,120 @@
   </div>
   <br>
 
-  <div class="card">
-    <div class="card-body">
-      <h3 class="card-title">Welcome to SeedShare</h3>
-      <p class="text-secondary">Browse seeds the community has available or post what you have and what you are looking for.</p>
-      <a class="btn btn-primary" href="{% url 'seeds:list' %}">
-        <i class="fas fa-seedling me-1"></i> Browse seeds
+  <div class="row row-cards mb-4">
+    <div class="col-sm-6 col-lg-3">
+      <a class="card card-link card-link-pop h-100" href="{% url 'messaging:inbox' %}">
+        <div class="card-body">
+          <div class="subheader">Unread messages</div>
+          <div class="h1 mb-0">{{ unread_direct_message_count }}</div>
+          <div class="text-secondary mt-2">Open your inbox</div>
+        </div>
+      </a>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <a class="card card-link card-link-pop h-100" href="{% url 'seeds:orders' %}">
+        <div class="card-body">
+          <div class="subheader">Incoming requests</div>
+          <div class="h1 mb-0">{{ pending_seed_request_count }}</div>
+          <div class="text-secondary mt-2">Review orders and trades</div>
+        </div>
+      </a>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <a class="card card-link card-link-pop h-100" href="{% url 'seeds:list' %}">
+        <div class="card-body">
+          <div class="subheader">Seed community</div>
+          <div class="h1 mb-0"><i class="fas fa-seedling" aria-hidden="true"></i></div>
+          <div class="text-secondary mt-2">Browse available and wanted seeds</div>
+        </div>
+      </a>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <a class="card card-link card-link-pop h-100" href="{% url 'seeds:create' %}">
+        <div class="card-body">
+          <div class="subheader">Share seeds</div>
+          <div class="h1 mb-0"><i class="fas fa-plus" aria-hidden="true"></i></div>
+          <div class="text-secondary mt-2">Create a seed post</div>
+        </div>
       </a>
     </div>
   </div>
 
+  <div class="row row-cards">
+    <div class="col-lg-7">
+      <section class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h3 class="card-title mb-0">Recent seed posts</h3>
+          <a class="btn btn-outline-primary btn-sm" href="{% url 'seeds:list' %}">Browse all</a>
+        </div>
+        <div class="list-group list-group-flush">
+          {% for entry in recent_seed_posts %}
+          <a class="list-group-item list-group-item-action" href="{% url 'seeds:detail' entry.pk %}">
+            <div class="d-flex justify-content-between gap-3">
+              <div class="min-w-0">
+                <div class="fw-semibold">{{ entry.name }}{% if entry.variety %} <span class="text-secondary">· {{ entry.variety }}</span>{% endif %}</div>
+                <div class="small text-secondary">
+                  {{ entry.get_kind_display }}{% if entry.kind == 'have' and entry.offer_type %} · {{ entry.get_offer_type_display }}{% endif %}
+                  · {{ entry.quantity|floatformat:"-3" }} {{ entry.unit|unit_for_quantity:entry.quantity }}
+                  · {{ entry.user.username }}
+                </div>
+              </div>
+              <time class="small text-secondary text-nowrap">{{ entry.created_at|date:"M j" }}</time>
+            </div>
+          </a>
+          {% empty %}
+          <div class="list-group-item text-secondary">No seed posts yet.</div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-5">
+      <section class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h3 class="card-title mb-0">Incoming requests</h3>
+          <a class="btn btn-outline-primary btn-sm" href="{% url 'seeds:orders' %}">View orders</a>
+        </div>
+        <div class="list-group list-group-flush">
+          {% for order in incoming_orders %}
+          <div class="list-group-item">
+            <div class="d-flex justify-content-between gap-2">
+              <div><strong>Order:</strong> {{ order.entry.name }}<div class="small text-secondary">From {{ order.buyer.username }}</div></div>
+              <a class="btn btn-outline-primary btn-sm align-self-center" href="{% url 'messaging:start' order.buyer_id %}">Message</a>
+            </div>
+          </div>
+          {% endfor %}
+          {% for trade in incoming_trades %}
+          <div class="list-group-item">
+            <div class="d-flex justify-content-between gap-2">
+              <div><strong>Trade:</strong> {{ trade.entry.name }}<div class="small text-secondary">From {{ trade.requester.username }}</div></div>
+              <a class="btn btn-outline-primary btn-sm align-self-center" href="{% url 'messaging:start' trade.requester_id %}">Message</a>
+            </div>
+          </div>
+          {% endfor %}
+          {% if not incoming_orders and not incoming_trades %}
+          <div class="list-group-item text-secondary">No pending requests for your posts.</div>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h3 class="card-title mb-0">Unread messages</h3>
+          <a class="btn btn-outline-primary btn-sm" href="{% url 'messaging:inbox' %}">Open inbox</a>
+        </div>
+        <div class="list-group list-group-flush">
+          {% for message in unread_messages %}
+          <a class="list-group-item list-group-item-action" href="{% url 'messaging:conversation' message.conversation_id %}">
+            <div class="fw-semibold">{{ message.sender.username }}</div>
+            <div class="small text-secondary text-truncate">{{ message.content }}</div>
+          </a>
+          {% empty %}
+          <div class="list-group-item text-secondary">You have no unread messages.</div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+  </div>
 </div>
 {% endblock %}

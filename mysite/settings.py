@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'apps.users',
     'apps.info',
     'apps.seeds',
+    'apps.messaging',
 ]
 
 MIDDLEWARE = [
@@ -67,6 +68,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'apps.seeds.context_processors.pending_seed_orders',
+                'apps.messaging.context_processors.unread_direct_message_count',
             ],
         },
     },
@@ -130,7 +132,7 @@ STATICFILES_DIRS = [
 ]
 
 LOGIN_REDIRECT_URL = '/home/'
-LOGOUT_REDIRECT_URL = '/'
+LOGOUT_REDIRECT_URL = '/login/'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'

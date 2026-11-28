@@ -24,19 +24,22 @@ rel="stylesheet"
 <link href="{% static 'css/tabler-vendors.css' %}" rel="stylesheet" />
 <link href="{% static 'css/tabler-marketing.css' %}" rel="stylesheet" />
 <link href="{% static 'css/tabler-themes.css' %}" rel="stylesheet" />
+<link href="{% static 'css/auth-background.css' %}" rel="stylesheet" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="{% static 'js/auth-background.js' %}" defer></script>
 <style>
     @import url("https://rsms.me/inter/inter.css");
 </style>
 </head>
-<body class="antialiased">
+<body class="antialiased auth-screen">
+    {% include 'auth/background_slideshow.html' %}
     <script src="{% static 'js/tabler-theme.js' %}"></script>
-    <div class="page page-center">
+    <div class="page page-center auth-content">
         <div class="container container-tight py-4">
 
             <!-- Logo / Brand -->
             <center class="mb-2">
-                <span class="fw-bold fs-1 text-body">
+                <span class="fw-bold fs-1 text-white">
                   SeedShare
               </span>
           </center>
@@ -179,9 +182,9 @@ rel="stylesheet"
             </div>
         </div>
 
-        <div class="text-center text-secondary mt-3">
+        <div class="text-center text-white fw-bold mt-3">
             Already have an account?
-            <a href="{% url 'login' %}" class="text-primary fw-bold">Login</a>
+            <a href="{% url 'login' %}" class="text-white fw-bold text-decoration-underline">Login</a>
         </div>
 
     </div>

@@ -1,3 +1,8 @@
 from django.test import TestCase
 
-# Create your tests here.
+
+class InfoSectionAvailabilityTests(TestCase):
+    def test_info_section_is_not_available_on_the_website(self):
+        response = self.client.get('/info/')
+
+        self.assertEqual(response.status_code, 404)

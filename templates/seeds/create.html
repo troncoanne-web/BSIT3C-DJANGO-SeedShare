@@ -16,8 +16,8 @@
           <div class="card-body">
             {% for field in form %}
             {% if field.name != 'upload_images' and field.name != 'remove_images' %}
-            <div class="mb-3{% if field.name == 'offer_type' %} seed-offer-field{% elif field.name == 'price' %} seed-offer-field seed-price-field{% elif field.name == 'trade_for' %} seed-offer-field seed-trade-field{% endif %}">
-              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            <div class="mb-3{% if field.name == 'offer_type' %} seed-offer-field{% elif field.name == 'per_unit_price' %} seed-offer-field seed-price-field{% elif field.name == 'trade_for' %} seed-offer-field seed-trade-field{% elif field.name == 'quantity' %} seed-quantity-field{% endif %}">
+              <label class="form-label" for="{{ field.id_for_label }}"{% if field.name == 'per_unit_price' %} data-price-label{% endif %}>{{ field.label }}</label>
               {{ field }}
               {% if field.help_text %}<div class="form-hint">{{ field.help_text }}</div>{% endif %}
               {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
@@ -69,8 +69,11 @@
   (() => {
     const kindField = document.getElementById('id_kind');
     const offerTypeField = document.getElementById('id_offer_type');
-    const priceField = document.getElementById('id_price');
+    const priceField = document.getElementById('id_per_unit_price');
     const tradeField = document.getElementById('id_trade_for');
+    const quantityField = document.getElementById('id_quantity');
+    const unitField = document.getElementById('id_unit');
+    const priceLabel = document.querySelector('[data-price-label]');
     const imageInput = document.getElementById('id_upload_images');
     const imagePreview = document.getElementById('seed-upload-preview');
     const offerTypeRow = document.querySelector('.seed-offer-field:not(.seed-price-field):not(.seed-trade-field)');
@@ -84,16 +87,26 @@
     const updateOfferFields = () => {
       const isHave = kindField.value === 'have';
       const offerType = offerTypeField.value;
+      const isSale = isHave && offerType === 'sale';
       offerTypeRow.hidden = !isHave;
-      priceRow.hidden = !isHave || offerType !== 'sale';
+      priceRow.hidden = !isSale;
       tradeRow.hidden = !isHave || offerType !== 'trade';
+      if (quantityField) {
+        quantityField.step = '0.001';
+      }
+      if (priceLabel && unitField) {
+        const selectedUnit = unitField.value || 'unit';
+        const priceUnit = selectedUnit === '10 seeds' ? '10 seeds' : selectedUnit;
+        priceLabel.textContent = `Price per ${priceUnit} (in your local currency)`;
+      }
       offerTypeField.required = isHave;
-      priceField.required = isHave && offerType === 'sale';
+      priceField.required = isSale;
       tradeField.required = isHave && offerType === 'trade';
     };
 
     kindField.addEventListener('change', updateOfferFields);
     offerTypeField.addEventListener('change', updateOfferFields);
+    unitField?.addEventListener('change', updateOfferFields);
     updateOfferFields();
 
     if (imageInput && imagePreview) {

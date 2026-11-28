@@ -30,6 +30,10 @@ class UserListProfilePictureTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'SF')
         self.assertNotContains(response, 'seed-user profile picture')
+        self.assertContains(response, 'aria-label="Edit seed-user"')
+        self.assertContains(response, 'aria-label="Delete seed-user"')
+        self.assertContains(response, 'aria-label="Edit admin"')
+        self.assertNotContains(response, 'aria-label="Delete admin"')
 
         with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
             profile = UserProfile.objects.create(

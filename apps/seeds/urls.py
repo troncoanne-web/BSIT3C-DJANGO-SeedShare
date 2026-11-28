@@ -9,6 +9,7 @@ urlpatterns = [
     path('add/', views.seed_create, name='create'),
     path('my-posts/', views.my_seed_entries, name='my_posts'),
     path('orders/', views.seed_orders, name='orders'),
+    path('transactions/', views.admin_transactions, name='admin_transactions'),
     path('orders/<int:pk>/complete/', views.seed_order_complete, name='order_complete'),
     path('orders/<int:pk>/<str:action>/', views.seed_order_action, name='order_action'),
     path('trades/<int:pk>/<str:action>/', views.seed_trade_action, name='trade_action'),

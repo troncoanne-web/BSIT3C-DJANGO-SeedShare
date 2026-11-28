@@ -22,7 +22,7 @@
           </a>
         </li>
         <li class="nav-item">
-          <a class="nav-link {% if request.resolver_match.url_name == 'list' or request.resolver_match.url_name == 'create' or request.resolver_match.url_name == 'public_seed_list' %}active{% endif %}" href="{% url 'seeds:list' %}">
+          <a class="nav-link {% if request.resolver_match.url_name == 'list' or request.resolver_match.url_name == 'create' %}active{% endif %}" href="{% url 'seeds:list' %}">
             <i class="fas fa-seedling me-1"></i> Browse seeds
           </a>
         </li>
@@ -41,18 +41,28 @@
             {% endif %}
           </a>
         </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.app_name == 'messaging' %}active{% endif %}" href="{% url 'messaging:inbox' %}">
+            <i class="fas fa-envelope me-1"></i> Messages
+            {% if unread_direct_message_count %}
+            <span class="badge bg-red text-white ms-1" aria-label="{{ unread_direct_message_count }} unread message{{ unread_direct_message_count|pluralize }}">
+              {{ unread_direct_message_count }}
+            </span>
+            {% endif %}
+          </a>
+        </li>
         {% if user.is_superuser %}
         <li class="nav-item">
           <a class="nav-link {% if request.resolver_match.app_name == 'users' %}active{% endif %}" href="{% url 'users:user_list' %}">
             <i class="fas fa-users me-1"></i> Users
           </a>
         </li>
-        {% endif %}
         <li class="nav-item">
-          <a class="nav-link {% if request.resolver_match.app_name == 'info' %}active{% endif %}" href="{% url 'info:info_list' %}">
-            <i class="fas fa-address-card me-1"></i> Info
+          <a class="nav-link {% if request.resolver_match.url_name == 'admin_transactions' %}active{% endif %}" href="{% url 'seeds:admin_transactions' %}">
+            <i class="fas fa-receipt me-1"></i> Transactions
           </a>
         </li>
+        {% endif %}
         {% endif %}
       </ul>
 

@@ -1,4 +1,5 @@
 {% extends "theme/base.html" %}
+{% load seed_units %}
 
 {% block title %}Orders | SeedShare{% endblock %}
 
@@ -22,11 +23,37 @@
   </div>
   {% endif %}
 
-  <div class="row row-cards">
-    <div class="col-12">
-      <section class="card">
-        <div class="card-header">
-          <h2 class="card-title mb-0">Requests for your posts</h2>
+  <div class="card">
+    <div class="card-header p-0">
+      <ul class="nav nav-tabs card-header-tabs flex-nowrap overflow-auto" role="tablist" aria-label="Order and trade categories">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active text-nowrap" id="incoming-orders-tab" data-bs-toggle="tab" data-bs-target="#incoming-orders" type="button" role="tab" aria-controls="incoming-orders" aria-selected="true">
+          Incoming orders <span class="badge bg-secondary-lt ms-1">{{ incoming_orders|length }}</span>
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link text-nowrap" id="outgoing-orders-tab" data-bs-toggle="tab" data-bs-target="#outgoing-orders" type="button" role="tab" aria-controls="outgoing-orders" aria-selected="false">
+          Orders you placed <span class="badge bg-secondary-lt ms-1">{{ outgoing_orders|length }}</span>
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link text-nowrap" id="incoming-trades-tab" data-bs-toggle="tab" data-bs-target="#incoming-trades" type="button" role="tab" aria-controls="incoming-trades" aria-selected="false">
+          Incoming trades <span class="badge bg-secondary-lt ms-1">{{ incoming_trades|length }}</span>
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link text-nowrap" id="outgoing-trades-tab" data-bs-toggle="tab" data-bs-target="#outgoing-trades" type="button" role="tab" aria-controls="outgoing-trades" aria-selected="false">
+          Trades you sent <span class="badge bg-secondary-lt ms-1">{{ outgoing_trades|length }}</span>
+        </button>
+      </li>
+      </ul>
+    </div>
+    <div class="card-body">
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="incoming-orders" role="tabpanel" aria-labelledby="incoming-orders-tab" tabindex="0">
+          <section class="card">
+          <div class="card-header">
+            <h2 class="card-title mb-0">Orders for your posts</h2>
         </div>
         <div class="card-body">
           {% for order in incoming_orders %}
@@ -34,7 +61,12 @@
             <div class="d-flex justify-content-between align-items-start gap-3">
               <div>
                 <h3 class="h3 mb-1">{{ order.entry.name }}</h3>
-                <div>From {{ order.buyer.get_full_name|default:order.buyer.username }}</div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span>From {{ order.buyer.get_full_name|default:order.buyer.username }}</span>
+                  <a class="btn btn-outline-primary btn-sm" href="{% url 'messaging:start' order.buyer.pk %}">
+                    <i class="fas fa-envelope me-1"></i> Message buyer
+                  </a>
+                </div>
               </div>
               <span class="badge {% if order.status == 'pending' %}bg-yellow-lt text-yellow{% elif order.status == 'rejected' %}bg-red-lt text-red{% else %}bg-green-lt text-green{% endif %}">
                 {{ order.get_status_display }}
@@ -42,7 +74,7 @@
             </div>
             <dl class="row mt-3 mb-2">
               <dt class="col-sm-3">Quantity</dt>
-              <dd class="col-sm-9">{{ order.quantity }} {{ order.entry.unit }}</dd>
+              <dd class="col-sm-9">{{ order.quantity|floatformat:"-3" }} {{ order.entry.unit|unit_for_quantity:order.quantity }}</dd>
               <dt class="col-sm-3">Total</dt>
               <dd class="col-sm-9">{{ order.total_price }}</dd>
               <dt class="col-sm-3">Delivery address</dt>
@@ -78,11 +110,11 @@
           <p class="text-secondary mb-0">You have no order requests for your posts.</p>
           {% endfor %}
         </div>
-      </section>
-    </div>
+          </section>
+        </div>
 
-    <div class="col-12">
-      <section class="card">
+        <div class="tab-pane fade" id="outgoing-orders" role="tabpanel" aria-labelledby="outgoing-orders-tab" tabindex="0">
+          <section class="card">
         <div class="card-header">
           <h2 class="card-title mb-0">Orders you placed</h2>
         </div>
@@ -100,7 +132,7 @@
             </div>
             <dl class="row mt-3 mb-0">
               <dt class="col-sm-3">Quantity</dt>
-              <dd class="col-sm-9">{{ order.quantity }} {{ order.entry.unit }}</dd>
+              <dd class="col-sm-9">{{ order.quantity|floatformat:"-3" }} {{ order.entry.unit|unit_for_quantity:order.quantity }}</dd>
               <dt class="col-sm-3">Total</dt>
               <dd class="col-sm-9">{{ order.total_price }}</dd>
               <dt class="col-sm-3">Delivery address</dt>
@@ -125,11 +157,11 @@
           <p class="text-secondary mb-0">You have not placed any orders.</p>
           {% endfor %}
         </div>
-      </section>
-    </div>
+          </section>
+        </div>
 
-    <div class="col-12">
-      <section class="card">
+        <div class="tab-pane fade" id="incoming-trades" role="tabpanel" aria-labelledby="incoming-trades-tab" tabindex="0">
+          <section class="card">
         <div class="card-header">
           <h2 class="card-title mb-0">Trade requests for your posts</h2>
         </div>
@@ -139,13 +171,18 @@
             <div class="d-flex justify-content-between align-items-start gap-3">
               <div>
                 <h3 class="h3 mb-1">{{ trade.entry.name }}</h3>
-                <div>From {{ trade.requester.get_full_name|default:trade.requester.username }}</div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span>From {{ trade.requester.get_full_name|default:trade.requester.username }}</span>
+                  <a class="btn btn-outline-primary btn-sm" href="{% url 'messaging:start' trade.requester.pk %}">
+                    <i class="fas fa-envelope me-1"></i> Message requester
+                  </a>
+                </div>
               </div>
               <span class="badge {% if trade.status == 'pending' %}bg-yellow-lt text-yellow{% elif trade.status == 'rejected' %}bg-red-lt text-red{% else %}bg-green-lt text-green{% endif %}">
                 {{ trade.get_status_display }}
               </span>
             </div>
-            <p class="mt-2 mb-1"><strong>Quantity:</strong> {{ trade.quantity }} {{ trade.entry.unit }}</p>
+            <p class="mt-2 mb-1"><strong>Quantity:</strong> {{ trade.quantity|floatformat:"-3" }} {{ trade.entry.unit|unit_for_quantity:trade.quantity }}</p>
             <p class="mb-2"><strong>Offered:</strong> {{ trade.offer_description|linebreaksbr }}</p>
             {% if trade.status == 'pending' %}
             <div class="btn-list">
@@ -175,11 +212,11 @@
           <p class="text-secondary mb-0">You have no trade requests.</p>
           {% endfor %}
         </div>
-      </section>
-    </div>
+          </section>
+        </div>
 
-    <div class="col-12">
-      <section class="card">
+        <div class="tab-pane fade" id="outgoing-trades" role="tabpanel" aria-labelledby="outgoing-trades-tab" tabindex="0">
+          <section class="card">
         <div class="card-header">
           <h2 class="card-title mb-0">Trade requests you sent</h2>
         </div>
@@ -195,7 +232,7 @@
                 {{ trade.get_status_display }}
               </span>
             </div>
-            <p class="mt-2 mb-1"><strong>Quantity:</strong> {{ trade.quantity }} {{ trade.entry.unit }}</p>
+            <p class="mt-2 mb-1"><strong>Quantity:</strong> {{ trade.quantity|floatformat:"-3" }} {{ trade.entry.unit|unit_for_quantity:trade.quantity }}</p>
             <p class="mb-2"><strong>Your offer:</strong> {{ trade.offer_description|linebreaksbr }}</p>
             {% if trade.status == 'accepted' %}
             <p class="small text-secondary">
@@ -214,7 +251,9 @@
           <p class="text-secondary mb-0">You have not sent any trade requests.</p>
           {% endfor %}
         </div>
-      </section>
+          </section>
+        </div>
+      </div>
     </div>
   </div>
 </div>

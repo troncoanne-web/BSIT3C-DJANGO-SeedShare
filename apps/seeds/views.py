@@ -1,7 +1,9 @@
+from decimal import Decimal
+
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db import transaction
-from django.db.models import Avg, Count, F, IntegerField, OuterRef, Q, Subquery, Sum, Value
+from django.db.models import Avg, Count, DecimalField, F, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -9,18 +11,26 @@ from django.views.decorators.http import require_POST, require_http_methods
 
 from .forms import SeedEntryForm, SeedOrderForm, SeedRatingForm, SeedTradeRequestForm
 from .models import SeedEntry, SeedOrder, SeedRating, SeedTradeRequest
+from .units import format_quantity_unit
+
+
+def _is_superuser(user):
+    return user.is_superuser
 
 
 def _available_quantity(entry):
     accepted_quantity = SeedOrder.objects.filter(
         entry=entry,
         status__in=[SeedOrder.Status.ACCEPTED, SeedOrder.Status.COMPLETED],
-    ).aggregate(total=Sum('quantity'))['total'] or 0
+    ).aggregate(total=Sum('quantity'))['total'] or Decimal('0.000')
     traded_quantity = SeedTradeRequest.objects.filter(
         entry=entry,
         status=SeedTradeRequest.Status.COMPLETED,
-    ).aggregate(total=Sum('quantity'))['total'] or 0
-    return max(0, entry.quantity - accepted_quantity - traded_quantity)
+    ).aggregate(total=Sum('quantity'))['total'] or Decimal('0.000')
+    return max(
+        Decimal('0.000'),
+        entry.quantity - accepted_quantity - traded_quantity,
+    )
 
 
 def _available_quantity_expression():
@@ -46,8 +56,14 @@ def _available_quantity_expression():
     )
     return (
         F('quantity')
-        - Coalesce(Subquery(accepted_orders, output_field=IntegerField()), Value(0))
-        - Coalesce(Subquery(completed_trades, output_field=IntegerField()), Value(0))
+        - Coalesce(
+            Subquery(accepted_orders, output_field=DecimalField(max_digits=13, decimal_places=3)),
+            Value(Decimal('0.000')),
+        )
+        - Coalesce(
+            Subquery(completed_trades, output_field=DecimalField(max_digits=13, decimal_places=3)),
+            Value(Decimal('0.000')),
+        )
     )
 
 
@@ -61,8 +77,8 @@ def _is_tradeable_entry(entry):
     )
 
 
-def _user_completed_transaction(entry, user):
-    if not user.is_authenticated:
+def _user_can_rate_entry(entry, user):
+    if entry.kind == SeedEntry.Kind.WANT or not user.is_authenticated:
         return False
     return (
         SeedOrder.objects.filter(
@@ -117,7 +133,7 @@ def seed_detail(request, pk):
     )
     existing_rating = None
     rating_form = None
-    can_rate = _user_completed_transaction(entry, request.user)
+    can_rate = _user_can_rate_entry(entry, request.user)
     if can_rate:
         existing_rating = SeedRating.objects.filter(
             entry=entry,
@@ -176,15 +192,16 @@ def seed_edit(request, pk):
                 accepted_quantity = SeedOrder.objects.filter(
                     entry=entry,
                     status__in=[SeedOrder.Status.ACCEPTED, SeedOrder.Status.COMPLETED],
-                ).aggregate(total=Sum('quantity'))['total'] or 0
+                ).aggregate(total=Sum('quantity'))['total'] or Decimal('0.000')
                 accepted_quantity += SeedTradeRequest.objects.filter(
                     entry=entry,
                     status=SeedTradeRequest.Status.COMPLETED,
-                ).aggregate(total=Sum('quantity'))['total'] or 0
+                ).aggregate(total=Sum('quantity'))['total'] or Decimal('0.000')
                 if form.cleaned_data['quantity'] < accepted_quantity:
                     form.add_error(
                         'quantity',
-                        f'Quantity cannot be lower than the {accepted_quantity} {entry.unit} already sold or traded.',
+                        f'Quantity cannot be lower than {_format_quantity(accepted_quantity)} '
+                        f'{format_quantity_unit(accepted_quantity, entry.unit)} already sold or traded.',
                     )
                 else:
                     entry = form.save()
@@ -200,6 +217,10 @@ def seed_edit(request, pk):
         'is_edit': True,
         'entry': entry,
     })
+
+
+def _format_quantity(quantity):
+    return f'{quantity:f}'.rstrip('0').rstrip('.') or '0'
 
 
 @login_required(login_url='login')
@@ -298,6 +319,25 @@ def seed_orders(request):
         'outgoing_orders': outgoing_orders,
         'incoming_trades': incoming_trades,
         'outgoing_trades': outgoing_trades,
+    })
+
+
+@login_required(login_url='login')
+@user_passes_test(_is_superuser, login_url='dashboard')
+def admin_transactions(request):
+    orders = SeedOrder.objects.select_related(
+        'buyer',
+        'entry',
+        'entry__user',
+    ).order_by('-created_at')
+    trades = SeedTradeRequest.objects.select_related(
+        'requester',
+        'entry',
+        'entry__user',
+    ).order_by('-created_at')
+    return render(request, 'seeds/admin_transactions.html', {
+        'orders': orders,
+        'trades': trades,
     })
 
 
@@ -505,8 +545,11 @@ def seed_trade_action(request, pk, action):
 def seed_rate(request, pk):
     with transaction.atomic():
         entry = get_object_or_404(SeedEntry.objects.select_for_update(), pk=pk)
-        if not _user_completed_transaction(entry, request.user):
-            messages.error(request, 'Only participants in a completed order or trade can rate this post.')
+        if not _user_can_rate_entry(entry, request.user):
+            if entry.kind == SeedEntry.Kind.WANT:
+                messages.error(request, 'Want posts cannot be rated.')
+            else:
+                messages.error(request, 'Only participants in a completed order or trade can rate this post.')
             return redirect('seeds:detail', pk=pk)
 
         existing_rating = SeedRating.objects.filter(entry=entry, user=request.user).first()

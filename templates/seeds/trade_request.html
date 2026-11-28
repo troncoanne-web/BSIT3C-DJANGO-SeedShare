@@ -1,4 +1,5 @@
 {% extends "theme/base.html" %}
+{% load seed_units %}
 
 {% block title %}Request trade for {{ entry.name }} | SeedShare{% endblock %}
 
@@ -9,7 +10,7 @@
     <h1 class="page-title">Request a trade for {{ entry.name }}</h1>
     <p class="text-secondary mb-0">
       Post owner: {{ entry.user.get_full_name|default:entry.user.username }}.
-      {{ available_quantity }} {{ entry.unit }} available.
+      {{ available_quantity|floatformat:"-3" }} {{ entry.unit|unit_for_quantity:available_quantity }} available.
     </p>
   </div>
 

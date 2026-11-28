@@ -1,0 +1,73 @@
+{% extends "theme/base.html" %}
+
+{% block title %}Messages | SeedShare{% endblock %}
+
+{% block content %}
+<div class="container-xl">
+  <div class="page-header mb-4">
+    <div class="page-pretitle">SeedShare</div>
+    <h1 class="page-title">Messages</h1>
+    <p class="text-secondary mb-0">Private conversations between SeedShare members.</p>
+  </div>
+
+  <div class="row row-cards">
+    <div class="col-lg-4">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Start a conversation</h2></div>
+        <form method="post">
+          {% csrf_token %}
+          <div class="card-body">
+            <label class="form-label" for="{{ form.recipient.id_for_label }}">{{ form.recipient.label }}</label>
+            {{ form.recipient }}
+            {% for error in form.recipient.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="card-footer">
+            <button class="btn btn-primary" type="submit">Open conversation</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Your conversations</h2></div>
+        {% if conversations %}
+        <div class="list-group list-group-flush">
+          {% for conversation in conversations %}
+          <a class="list-group-item list-group-item-action" href="{% url 'messaging:conversation' conversation.pk %}">
+            <div class="d-flex justify-content-between align-items-start gap-3">
+              <div class="d-flex align-items-center gap-3 min-w-0">
+                {% if conversation.other_profile_picture %}
+                <img
+                  class="dh-avatar dh-avatar-image"
+                  src="{{ conversation.other_profile_picture.url }}"
+                  alt="{{ conversation.other_user.username }} profile picture"
+                >
+                {% else %}
+                <span class="dh-avatar" aria-hidden="true">{{ conversation.other_user.username|first|upper }}</span>
+                {% endif %}
+                <div class="min-w-0">
+                  <div class="fw-semibold">{{ conversation.other_user.username }}</div>
+                  <div class="text-secondary text-truncate">
+                    {{ conversation.latest_message|default:"No messages yet" }}
+                  </div>
+                </div>
+              </div>
+              <div class="text-end text-secondary small text-nowrap">
+                {% if conversation.latest_message_at %}{{ conversation.latest_message_at|date:"M j, g:i a" }}{% endif %}
+                {% if conversation.unread_count %}
+                <span class="badge bg-red text-white ms-1">{{ conversation.unread_count }}</span>
+                {% endif %}
+              </div>
+            </div>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="card-body text-secondary">No conversations yet. Enter a member's username above to start one.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

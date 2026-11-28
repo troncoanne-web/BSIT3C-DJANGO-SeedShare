@@ -16,57 +16,84 @@
   <link href="{% static 'css/tabler-vendors.css' %}" rel="stylesheet" />
   <link href="{% static 'css/tabler-marketing.css' %}" rel="stylesheet" />
   <link href="{% static 'css/tabler-themes.css' %}" rel="stylesheet" />
+  <link href="{% static 'css/auth-background.css' %}" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="{% static 'js/auth-background.js' %}" defer></script>
 </head>
 
-<body>
+<body class="auth-screen auth-login-screen">
+  {% include 'auth/background_slideshow.html' %}
   <script src="{% static 'js/tabler-theme.js' %}"></script>
-  <div class="page page-center">
-    <div class="container container-tight py-4">
+  <main class="auth-content auth-login-layout">
+    <header class="auth-login-header">
+      <a class="auth-login-brand" href="{% url 'site_home' %}">
+        <span class="auth-login-brand-mark" aria-hidden="true">
+          <i class="fas fa-seedling"></i>
+        </span>
+        <span class="auth-login-brand-copy">
+          <span class="auth-login-brand-name">SeedShare</span>
+          <span class="auth-login-brand-sub">Community Seed Exchange</span>
+        </span>
+      </a>
+    </header>
 
-     <div class="card card-md">
-      <div class="card-body">
+    <div class="auth-login-grid">
+      <section class="auth-login-intro" aria-labelledby="login-intro-title">
+        <p class="auth-login-eyebrow">A COMMUNITY FOR GROWERS</p>
+        <h1 id="login-intro-title">SeedShare</h1>
+        <p class="auth-login-tagline">Share seeds. Grow together.</p>
+        <p class="auth-login-description">
+          Discover seeds shared by your community, offer seeds of your own, and connect with other growers.
+          Browse listings as a guest, or sign in to manage your posts, orders, trades, and messages.
+        </p>
+      </section>
 
-        <center class="mt-n4">
-        <i class='far fa-calendar' style='font-size:40px'></i>
-        </center>
-        <h2 class="h3 text-center mb-4">Sign in to start your session</h2>
-
-        <form method="post">
-          {% csrf_token %}
-          <input type="hidden" name="next" value="{{ next }}">
+      <section class="card card-md auth-login-card" aria-labelledby="login-form-title">
+        <div class="card-body">
+          <div class="auth-login-card-heading">
+            <span class="auth-login-icon" aria-hidden="true">
+              <i class="fas fa-seedling"></i>
+            </span>
+            <h2 id="login-form-title" class="h2 mb-1">Welcome back</h2>
+            <p class="text-secondary mb-0">Sign in to your SeedShare account</p>
+          </div>
 
           {% if messages %}
           {% for message in messages %}
-          <div id="error-message" class="alert alert-danger">
+          <div id="error-message" class="alert alert-danger" role="alert">
             {{ message }}
           </div>
           {% endfor %}
           {% endif %}
-          <div class="mb-3">
-            <label class="form-label">Username</label>
-            <input type="text" class="form-control" name="username" autocomplete="off" {% if locked %}disabled{% endif %}>
-          </div>
-          <div class="mb-2">
-            <label class="form-label">
-              Password
-            </label>
-            <div class="input-group input-group-flat">
-              <input type="password" class="form-control" name="password" autocomplete="off" {% if locked %}disabled{% endif %}>
+
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+
+            <div class="mb-3">
+              <label class="form-label" for="login-username">Username</label>
+              <input id="login-username" type="text" class="form-control" name="username" autocomplete="username" {% if locked %}disabled{% endif %}>
             </div>
-          </div>
-          <div class="form-footer d-flex gap-2">
-            <a href="{% url 'public_seed_list' %}" class="btn btn-outline-secondary flex-fill">Browse as guest</a>
-            <a href="{% url 'register' %}" class="btn btn-outline-primary flex-fill">Register</a>
-            <button type="submit" class="btn btn-primary flex-fill">
+            <div class="mb-4">
+              <label class="form-label" for="login-password">Password</label>
+              <input id="login-password" type="password" class="form-control" name="password" autocomplete="current-password" {% if locked %}disabled{% endif %}>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">
               <i class="fas fa-sign-in-alt me-1"></i> Sign in
             </button>
+          </form>
+
+          <div class="auth-login-options">
+            <a href="{% url 'seeds:list' %}" class="btn btn-outline-secondary w-100">Browse as guest</a>
+            <p class="text-secondary text-center mb-0">
+              New to SeedShare?
+              <a href="{% url 'register' %}" class="fw-bold">Create an account</a>
+            </p>
           </div>
-       </form>
-     </div>
-   </div>
- </div>
-</div>
+        </div>
+      </section>
+    </div>
+  </main>
 
 {% include 'theme/settings.html' %}
 
@@ -96,7 +123,7 @@
       theme: "light",
       "theme-base": "gray",
       "theme-font": "sans-serif",
-      "theme-primary": "blue",
+      "theme-primary": "green",
       "theme-radius": "1",
     };
 

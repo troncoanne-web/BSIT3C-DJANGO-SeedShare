@@ -1,0 +1,113 @@
+{% extends "theme/base.html" %}
+
+{% block title %}Transactions | SeedShare{% endblock %}
+
+{% block content %}
+<div class="container-xl">
+  <div class="page-header mb-4">
+    <div class="page-pretitle">Administrator</div>
+    <h1 class="page-title">Transactions</h1>
+    <p class="text-secondary mb-0">
+      Read-only history of orders and trade requests recorded in SeedShare.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-header p-0">
+      <ul class="nav nav-tabs card-header-tabs" role="tablist" aria-label="Transaction types">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="orders-tab" data-bs-toggle="tab" data-bs-target="#orders-panel" type="button" role="tab" aria-controls="orders-panel" aria-selected="true">
+            Orders <span class="badge bg-secondary-lt ms-1">{{ orders|length }}</span>
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="trades-tab" data-bs-toggle="tab" data-bs-target="#trades-panel" type="button" role="tab" aria-controls="trades-panel" aria-selected="false">
+            Trades <span class="badge bg-secondary-lt ms-1">{{ trades|length }}</span>
+          </button>
+        </li>
+      </ul>
+    </div>
+    <div class="card-body">
+      <div class="tab-content">
+        <section class="tab-pane fade show active" id="orders-panel" role="tabpanel" aria-labelledby="orders-tab" tabindex="0">
+          <div class="table-responsive">
+            <table class="table table-vcenter table-hover">
+              <thead>
+                <tr>
+                  <th>Seed</th>
+                  <th>Buyer</th>
+                  <th>Post owner</th>
+                  <th>Quantity</th>
+                  <th>Order total</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for order in orders %}
+                <tr>
+                  <td>{{ order.entry.name }}</td>
+                  <td>{{ order.buyer.get_full_name|default:order.buyer.username }}</td>
+                  <td>{{ order.entry.user.get_full_name|default:order.entry.user.username }}</td>
+                  <td>{{ order.quantity|floatformat:"-3" }} {{ order.entry.unit }}</td>
+                  <td>{{ order.total_price }}</td>
+                  <td>
+                    <span class="badge {% if order.status == 'completed' %}bg-green-lt text-green{% else %}bg-red-lt text-red{% endif %}">
+                      {{ order.get_status_display }}
+                    </span>
+                  </td>
+                  <td>{{ order.created_at|date:"M j, Y H:i" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="7" class="text-secondary text-center py-4">No orders have been recorded.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="tab-pane fade" id="trades-panel" role="tabpanel" aria-labelledby="trades-tab" tabindex="0">
+          <div class="table-responsive">
+            <table class="table table-vcenter table-hover">
+              <thead>
+                <tr>
+                  <th>Seed</th>
+                  <th>Requester</th>
+                  <th>Post owner</th>
+                  <th>Quantity</th>
+                  <th>Offer</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for trade in trades %}
+                <tr>
+                  <td>{{ trade.entry.name }}</td>
+                  <td>{{ trade.requester.get_full_name|default:trade.requester.username }}</td>
+                  <td>{{ trade.entry.user.get_full_name|default:trade.entry.user.username }}</td>
+                  <td>{{ trade.quantity|floatformat:"-3" }} {{ trade.entry.unit }}</td>
+                  <td>{{ trade.offer_description|truncatewords:12 }}</td>
+                  <td>
+                    <span class="badge {% if trade.status == 'completed' %}bg-green-lt text-green{% else %}bg-red-lt text-red{% endif %}">
+                      {{ trade.get_status_display }}
+                    </span>
+                  </td>
+                  <td>{{ trade.created_at|date:"M j, Y H:i" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="7" class="text-secondary text-center py-4">No trade requests have been recorded.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

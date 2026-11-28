@@ -1,0 +1,221 @@
+.auth-screen {
+  position: relative;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background-color: #243527;
+}
+
+.auth-background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background-color: #243527;
+}
+
+.auth-background::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(115deg, rgba(24, 39, 27, 0.68), rgba(24, 39, 27, 0.38));
+}
+
+.auth-background__slide {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  opacity: 0;
+  transform: scale(1.02);
+  transition: opacity 1.4s ease-in-out;
+}
+
+.auth-background__slide.is-visible {
+  opacity: 1;
+}
+
+.auth-content {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+}
+
+.auth-content .card {
+  background-color: rgba(255, 254, 249, 0.94);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.auth-login-layout {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0;
+}
+
+.auth-login-header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  min-height: 4.65rem;
+  padding: 0.65rem 1rem;
+  background:
+    radial-gradient(120% 70% at 100% 0%, rgba(98, 122, 77, 0.18) 0%, transparent 55%),
+    linear-gradient(180deg, #344a35 0%, #243527 100%);
+  box-shadow: 0 2px 12px rgba(34, 48, 34, 0.16);
+}
+
+.auth-login-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #fff;
+  text-decoration: none;
+}
+
+.auth-login-brand-mark {
+  display: inline-flex;
+  width: 2.55rem;
+  height: 2.55rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, #627a4d 0%, #89985f 100%);
+  box-shadow: 0 6px 16px -6px rgba(98, 122, 77, 0.8);
+  color: #fff;
+  font-size: 1rem;
+}
+
+.auth-login-brand-copy,
+.auth-login-brand-name,
+.auth-login-brand-sub {
+  display: block;
+}
+
+.auth-login-brand-name {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.auth-login-brand-sub {
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.auth-login-grid {
+  display: grid;
+  flex: 1;
+  width: min(100%, 1280px);
+  margin: 0 auto;
+  grid-template-columns: minmax(0, 1.2fr) minmax(340px, 430px);
+  align-items: center;
+  gap: clamp(2.5rem, 8vw, 7rem);
+  padding: 2.5rem clamp(1.25rem, 4vw, 3.5rem) 4rem;
+}
+
+.auth-login-intro {
+  max-width: 650px;
+  color: #fff;
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.2);
+}
+
+.auth-login-eyebrow {
+  margin-bottom: 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.auth-login-intro h1 {
+  margin-bottom: 0;
+  font-size: clamp(3.5rem, 8vw, 6.5rem);
+  font-weight: 800;
+  letter-spacing: -0.075em;
+  line-height: 0.98;
+}
+
+.auth-login-tagline {
+  margin: 0.75rem 0 1.25rem;
+  font-size: clamp(1.25rem, 2.5vw, 1.8rem);
+  font-weight: 700;
+}
+
+.auth-login-description {
+  max-width: 570px;
+  margin-bottom: 0;
+  font-size: 1.05rem;
+  line-height: 1.75;
+}
+
+.auth-login-card {
+  width: 100%;
+  border: 0;
+  border-radius: 1.25rem;
+  box-shadow: 0 1.5rem 4rem rgba(19, 34, 22, 0.25);
+}
+
+.auth-login-card .card-body {
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.auth-login-card-heading {
+  margin-bottom: 1.75rem;
+  text-align: center;
+}
+
+.auth-login-icon {
+  display: inline-grid;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 0.9rem;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(69, 107, 73, 0.12);
+  color: #456b49;
+  font-size: 1.25rem;
+}
+
+.auth-login-options {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-background__slide {
+    transition: none;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .auth-login-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    padding: 2rem 0;
+  }
+
+  .auth-login-intro {
+    text-align: center;
+  }
+
+  .auth-login-card {
+    max-width: 460px;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .auth-login-intro h1 {
+    font-size: 3.5rem;
+  }
+}

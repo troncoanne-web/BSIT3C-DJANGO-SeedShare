@@ -1,0 +1,182 @@
+{% extends "theme/base.html" %}
+
+{% block title %}Chat with {{ other_user.username }} | SeedShare{% endblock %}
+
+{% block content %}
+<div class="container-xl">
+  <div class="page-header mb-4 d-flex justify-content-between align-items-end gap-3">
+    <div>
+      <div class="page-pretitle">Private messages</div>
+      <h1 class="page-title">Chat with {{ other_user.username }}</h1>
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url 'messaging:inbox' %}">
+      <i class="fas fa-arrow-left me-1"></i> All messages
+    </a>
+  </div>
+
+  <div class="card">
+    <div
+      class="card-body"
+      id="message-list"
+      data-last-message-id="{{ last_message_id }}"
+      data-updates-url="{% url 'messaging:updates' conversation.pk %}"
+      style="height: min(60vh, 640px); min-height: 280px; overflow-y: auto;"
+      aria-live="polite"
+      aria-label="Conversation messages"
+    >
+      {% for message in messages %}
+      <div class="d-flex mb-3{% if message.sender_id == user.pk %} justify-content-end{% endif %}" data-message-id="{{ message.pk }}">
+        <div class="rounded p-3{% if message.sender_id == user.pk %} bg-primary text-white{% else %} bg-light{% endif %}" style="max-width: min(80%, 620px); white-space: pre-wrap; overflow-wrap: anywhere;">
+          {% if message.sender_id != user.pk %}<div class="small fw-semibold mb-1">{{ message.sender.username }}</div>{% endif %}
+          <div>{{ message.content }}</div>
+          <time class="small d-block mt-2{% if message.sender_id == user.pk %} text-white-50{% else %} text-secondary{% endif %}" datetime="{{ message.created_at|date:'c' }}">{{ message.created_at|date:"M j, g:i a" }}</time>
+        </div>
+      </div>
+      {% empty %}
+      <p class="text-secondary" id="empty-conversation">Say hello to {{ other_user.username }} to start the conversation.</p>
+      {% endfor %}
+    </div>
+    <div class="card-footer">
+      <form method="post" id="message-form" action="{% url 'messaging:conversation' conversation.pk %}">
+        {% csrf_token %}
+        <div class="d-flex align-items-end gap-2">
+          <div class="flex-fill">
+            <label class="visually-hidden" for="{{ form.content.id_for_label }}">Message</label>
+            {{ form.content }}
+            {% for error in form.content.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+            <div class="text-danger small mt-1" id="message-error" role="alert"></div>
+          </div>
+          <button class="btn btn-primary" type="submit" id="send-message-button">
+            <i class="fas fa-paper-plane me-1"></i> Send
+          </button>
+        </div>
+      </form>
+      <div class="form-hint mt-2">Messages update automatically while this conversation is open.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+  (() => {
+    const list = document.getElementById('message-list');
+    const form = document.getElementById('message-form');
+    const input = form?.querySelector('[name="content"]');
+    const error = document.getElementById('message-error');
+    const button = document.getElementById('send-message-button');
+    if (!list || !form || !input || !error || !button) {
+      return;
+    }
+
+    let lastMessageId = Number(list.dataset.lastMessageId || 0);
+    let stopped = false;
+    const scrollToLatest = () => {
+      list.scrollTop = list.scrollHeight;
+    };
+    const appendMessage = (message) => {
+      if (message.id <= lastMessageId) {
+        return;
+      }
+      document.getElementById('empty-conversation')?.remove();
+      const row = document.createElement('div');
+      row.className = `d-flex mb-3${message.is_mine ? ' justify-content-end' : ''}`;
+      row.dataset.messageId = String(message.id);
+
+      const bubble = document.createElement('div');
+      bubble.className = `rounded p-3${message.is_mine ? ' bg-primary text-white' : ' bg-light'}`;
+      bubble.style.maxWidth = 'min(80%, 620px)';
+      bubble.style.whiteSpace = 'pre-wrap';
+      bubble.style.overflowWrap = 'anywhere';
+
+      if (!message.is_mine) {
+        const sender = document.createElement('div');
+        sender.className = 'small fw-semibold mb-1';
+        sender.textContent = message.sender;
+        bubble.append(sender);
+      }
+
+      const content = document.createElement('div');
+      content.textContent = message.content;
+      bubble.append(content);
+
+      const time = document.createElement('time');
+      time.className = `small d-block mt-2${message.is_mine ? ' text-white-50' : ' text-secondary'}`;
+      time.dateTime = message.created_at;
+      time.textContent = new Date(message.created_at).toLocaleString();
+      bubble.append(time);
+      row.append(bubble);
+      list.append(row);
+      lastMessageId = message.id;
+      scrollToLatest();
+    };
+
+    const poll = async () => {
+      try {
+        const response = await fetch(`${list.dataset.updatesUrl}?after=${lastMessageId}`, {
+          headers: {'Accept': 'application/json'},
+          credentials: 'same-origin',
+        });
+        if (
+          response.status === 401
+          || response.status === 403
+          || response.status === 404
+          || !response.headers.get('content-type')?.includes('application/json')
+        ) {
+          stopped = true;
+          return;
+        }
+        if (!response.ok) {
+          throw new Error('Could not load new messages.');
+        }
+        const data = await response.json();
+        data.messages.forEach(appendMessage);
+      } catch (pollError) {
+        console.error(pollError);
+      } finally {
+        if (!stopped) {
+          window.setTimeout(poll, 3000);
+        }
+      }
+    };
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      error.textContent = '';
+      if (!input.value.trim()) {
+        error.textContent = 'Write a message before sending.';
+        return;
+      }
+      button.disabled = true;
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST',
+          body: new FormData(form),
+          headers: {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          credentials: 'same-origin',
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          const errors = Object.values(data.errors || {}).flat().map((item) => item.message);
+          error.textContent = errors.join(' ') || data.error || 'Could not send this message.';
+          return;
+        }
+        appendMessage(data);
+        input.value = '';
+        input.focus();
+      } catch (sendError) {
+        error.textContent = 'Could not send your message. Check your connection and try again.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    scrollToLatest();
+    window.setTimeout(poll, 3000);
+  })();
+</script>
+{% endblock %}

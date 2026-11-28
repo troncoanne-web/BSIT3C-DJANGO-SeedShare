@@ -32,8 +32,8 @@ class SeedListTests(TestCase):
         self.assertContains(response, 'Community seeds')
         self.assertContains(response, 'Create account')
 
-    def test_guest_can_browse_from_site_homepage(self):
-        response = self.client.get('/')
+    def test_guest_can_browse_seed_list(self):
+        response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Community seeds')
@@ -140,7 +140,7 @@ class SeedListTests(TestCase):
                 'kind': SeedEntry.Kind.HAVE,
                 'offer_type': SeedEntry.OfferType.FREE,
                 'quantity': 20,
-                'unit': 'seeds',
+                'unit': 'seed',
                 'upload_images': [
                     make_seed_image('tomato-one.png', 'red'),
                     make_seed_image('tomato-two.png', 'green'),
@@ -173,7 +173,7 @@ class SeedListTests(TestCase):
             'kind': SeedEntry.Kind.HAVE,
             'offer_type': SeedEntry.OfferType.FREE,
             'quantity': 20,
-            'unit': 'seeds',
+            'unit': 'seed',
             'upload_images': [
                 make_seed_image(f'tomato-{index}.png', 'red')
                 for index in range(4)
@@ -217,7 +217,7 @@ class SeedListTests(TestCase):
             'name': 'Tomato',
             'kind': SeedEntry.Kind.WANT,
             'quantity': 1,
-            'unit': 'seeds',
+            'unit': 'seed',
         })
 
         create_url = reverse('seeds:create')
@@ -242,6 +242,38 @@ class SeedListTests(TestCase):
         self.assertContains(response, 'Upload up to 3 JPG, PNG, or WebP images')
         self.assertContains(response, 'id="seed-upload-preview"')
 
+    def test_seed_unit_is_a_dropdown_with_standard_choices(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('seeds:create'))
+
+        unit_field = response.context['form'].fields['unit']
+        self.assertEqual(unit_field.widget.__class__.__name__, 'Select')
+        choice_values = {
+            value
+            for _, group_choices in unit_field.choices
+            for value, _ in group_choices
+        }
+        self.assertEqual(
+            choice_values,
+            {
+                'pack', 'packet', 'g', 'kg', 'piece', 'seed',
+                '10 seeds', 'oz', 'lb', 'tub', 'jar', 'bag',
+            },
+        )
+
+        response = self.client.post(reverse('seeds:create'), {
+            'name': 'Tomato',
+            'kind': SeedEntry.Kind.HAVE,
+            'offer_type': SeedEntry.OfferType.FREE,
+            'quantity': 20,
+            'unit': 'handful',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('unit', response.context['form'].errors)
+        self.assertFalse(SeedEntry.objects.exists())
+
     def test_authenticated_user_can_add_seed_from_create_page(self):
         self.client.force_login(self.user)
         create_url = reverse('seeds:create')
@@ -250,7 +282,7 @@ class SeedListTests(TestCase):
             'kind': SeedEntry.Kind.HAVE,
             'offer_type': SeedEntry.OfferType.FREE,
             'quantity': 20,
-            'unit': 'seeds',
+            'unit': 'seed',
         })
 
         self.assertRedirects(response, self.url)
@@ -277,7 +309,7 @@ class SeedListTests(TestCase):
             'variety': 'Roma',
             'description': 'Open-pollinated seeds',
             'quantity': 20,
-            'unit': 'seeds',
+            'unit': 'seed',
             'location': 'Cauayan',
         })
 
@@ -295,16 +327,35 @@ class SeedListTests(TestCase):
             'name': 'Tomato',
             'kind': SeedEntry.Kind.HAVE,
             'offer_type': SeedEntry.OfferType.SALE,
-            'price': '25.50',
+            'per_unit_price': '25.50',
             'quantity': 20,
-            'unit': 'seeds',
+            'unit': 'seed',
         })
 
         self.assertRedirects(response, self.url)
         entry = SeedEntry.objects.get()
         self.assertEqual(entry.offer_type, SeedEntry.OfferType.SALE)
-        self.assertEqual(str(entry.price), '25.50')
-        self.assertContains(self.client.get(self.url), 'For sale: 25.50')
+        self.assertEqual(entry.price, Decimal('510.00'))
+        self.assertEqual(entry.per_unit_price, Decimal('25.500000000000'))
+        self.assertContains(self.client.get(self.url), 'For sale: 25.50 per seed')
+
+    def test_fractional_listing_quantity_saves_full_total_from_unit_price(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(reverse('seeds:create'), {
+            'name': 'Grape',
+            'kind': SeedEntry.Kind.HAVE,
+            'offer_type': SeedEntry.OfferType.SALE,
+            'per_unit_price': '50',
+            'quantity': '2.5',
+            'unit': 'kg',
+        })
+
+        self.assertRedirects(response, self.url)
+        entry = SeedEntry.objects.get()
+        self.assertEqual(entry.quantity, Decimal('2.500'))
+        self.assertEqual(entry.price, Decimal('125.00'))
+        self.assertEqual(entry.unit_price, Decimal('50.000000000000'))
 
     def test_sale_requires_a_price(self):
         self.client.force_login(self.user)
@@ -314,11 +365,11 @@ class SeedListTests(TestCase):
             'kind': SeedEntry.Kind.HAVE,
             'offer_type': SeedEntry.OfferType.SALE,
             'quantity': 20,
-            'unit': 'seeds',
+            'unit': 'seed',
         })
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Enter a price for seeds offered for sale.')
+        self.assertContains(response, 'Enter a price per unit for seeds offered for sale.')
         self.assertFalse(SeedEntry.objects.exists())
 
     def test_user_can_offer_seeds_for_trade(self):
@@ -330,7 +381,7 @@ class SeedListTests(TestCase):
             'offer_type': SeedEntry.OfferType.TRADE,
             'trade_for': 'Pepper seeds',
             'quantity': 20,
-            'unit': 'seeds',
+            'unit': 'seed',
         })
 
         self.assertRedirects(response, self.url)
@@ -347,7 +398,7 @@ class SeedListTests(TestCase):
             'kind': SeedEntry.Kind.HAVE,
             'offer_type': SeedEntry.OfferType.TRADE,
             'quantity': 20,
-            'unit': 'seeds',
+            'unit': 'seed',
         })
 
         self.assertEqual(response.status_code, 200)
@@ -361,7 +412,7 @@ class SeedListTests(TestCase):
             'name': 'Tomato',
             'kind': SeedEntry.Kind.HAVE,
             'quantity': 20,
-            'unit': 'seeds',
+            'unit': 'seed',
         })
 
         self.assertEqual(response.status_code, 200)
@@ -374,10 +425,10 @@ class SeedListTests(TestCase):
             'name': 'Tomato',
             'kind': SeedEntry.Kind.WANT,
             'offer_type': SeedEntry.OfferType.SALE,
-            'price': '25.50',
+            'per_unit_price': '25.50',
             'trade_for': 'Pepper seeds',
             'quantity': 0,
-            'unit': 'seeds',
+            'unit': 'seed',
         })
 
         self.assertEqual(response.status_code, 200)
@@ -390,10 +441,10 @@ class SeedListTests(TestCase):
             'name': 'Pepper',
             'kind': SeedEntry.Kind.WANT,
             'offer_type': SeedEntry.OfferType.SALE,
-            'price': '25.50',
+            'per_unit_price': '25.50',
             'trade_for': 'Tomato seeds',
             'quantity': 10,
-            'unit': 'seeds',
+            'unit': 'seed',
         })
 
         self.assertRedirects(response, self.url)
@@ -468,7 +519,7 @@ class MySeedPostsTests(TestCase):
             'offer_type': SeedEntry.OfferType.TRADE,
             'trade_for': 'Pepper seeds',
             'quantity': 12,
-            'unit': 'packets',
+            'unit': 'packet',
             'description': 'Updated description',
         })
 
@@ -478,6 +529,27 @@ class MySeedPostsTests(TestCase):
         self.assertEqual(self.entry.name, 'Roma Tomato')
         self.assertEqual(self.entry.offer_type, SeedEntry.OfferType.TRADE)
         self.assertEqual(self.entry.trade_for, 'Pepper seeds')
+
+    def test_owner_can_keep_a_legacy_custom_unit_when_editing(self):
+        self.entry.unit = 'handful'
+        self.entry.save(update_fields=['unit'])
+        self.client.force_login(self.owner)
+        edit_url = reverse('seeds:edit', args=[self.entry.pk])
+
+        page_response = self.client.get(edit_url)
+        self.assertContains(page_response, 'Keep current unit: handful')
+
+        response = self.client.post(edit_url, {
+            'name': self.entry.name,
+            'kind': self.entry.kind,
+            'offer_type': self.entry.offer_type,
+            'quantity': self.entry.quantity,
+            'unit': 'handful',
+        })
+
+        self.assertRedirects(response, self.my_posts_url)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.unit, 'handful')
 
     def test_user_cannot_edit_another_users_post(self):
         self.client.force_login(self.other_user)
@@ -546,6 +618,94 @@ class SeedOrderTests(TestCase):
             total_price=self.entry.price_for_quantity(quantity),
         )
 
+    def test_orders_page_has_separate_tabs_for_orders_and_trades(self):
+        self.client.force_login(self.buyer)
+
+        response = self.client.get(self.orders_url)
+
+        self.assertEqual(response.status_code, 200)
+        for tab_id in [
+            'incoming-orders',
+            'outgoing-orders',
+            'incoming-trades',
+            'outgoing-trades',
+        ]:
+            self.assertContains(response, f'data-bs-target="#{tab_id}"')
+            self.assertContains(response, f'id="{tab_id}" role="tabpanel"')
+        self.assertContains(response, 'Incoming orders')
+        self.assertContains(response, 'Orders you placed')
+        self.assertContains(response, 'Incoming trades')
+        self.assertContains(response, 'Trades you sent')
+
+    def test_superuser_can_view_all_orders_and_trades_with_participant_names(self):
+        owner = self.seller
+        owner.first_name = 'Seed'
+        owner.last_name = 'Owner'
+        owner.save()
+        self.buyer.first_name = 'Seed'
+        self.buyer.last_name = 'Buyer'
+        self.buyer.save()
+        self.create_order()
+        rejected_order = self.create_order()
+        rejected_order.status = SeedOrder.Status.REJECTED
+        rejected_order.save(update_fields=['status'])
+        completed_order = self.create_order()
+        completed_order.status = SeedOrder.Status.COMPLETED
+        completed_order.save(update_fields=['status'])
+
+        trade_entry = SeedEntry.objects.create(
+            user=owner,
+            name='Basil Seeds',
+            kind=SeedEntry.Kind.HAVE,
+            offer_type=SeedEntry.OfferType.TRADE,
+            trade_for='Tomato seeds',
+        )
+        SeedTradeRequest.objects.create(
+            entry=trade_entry,
+            requester=self.buyer,
+            quantity=2,
+            offer_description='Two packets of pepper seeds',
+        )
+        SeedTradeRequest.objects.create(
+            entry=trade_entry,
+            requester=self.buyer,
+            quantity=1,
+            offer_description='Rejected trade offer',
+            status=SeedTradeRequest.Status.REJECTED,
+        )
+        SeedTradeRequest.objects.create(
+            entry=trade_entry,
+            requester=self.buyer,
+            quantity=1,
+            offer_description='Completed trade offer',
+            status=SeedTradeRequest.Status.COMPLETED,
+        )
+        admin = get_user_model().objects.create_superuser(
+            username='transactions-admin',
+            email='transactions-admin@example.com',
+            password='test-password-123',
+        )
+        self.client.force_login(admin)
+
+        response = self.client.get(reverse('seeds:admin_transactions'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Roma Tomato')
+        self.assertContains(response, 'Basil Seeds')
+        self.assertContains(response, 'Seed Buyer')
+        self.assertContains(response, 'Seed Owner')
+        self.assertContains(response, 'Two packets of pepper seeds')
+        self.assertEqual(response.content.count(b'bg-red-lt text-red'), 4)
+        self.assertEqual(response.content.count(b'bg-green-lt text-green'), 2)
+
+    def test_regular_user_cannot_view_admin_transactions(self):
+        self.client.force_login(self.buyer)
+
+        response = self.client.get(reverse('seeds:admin_transactions'))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith(reverse('dashboard')))
+
     def test_only_signed_in_non_owner_can_order_sale_posts(self):
         guest_response = self.client.get(self.detail_url)
         self.assertContains(guest_response, reverse('login'))
@@ -572,6 +732,8 @@ class SeedOrderTests(TestCase):
         self.assertEqual(order.status, SeedOrder.Status.PENDING)
         self.assertEqual(order.total_price, Decimal('6.38'))
         self.assertEqual(order.delivery_address, address)
+        self.assertEqual(self.entry.unit_price, Decimal('1.275'))
+        self.assertEqual(self.entry.listed_total_price, Decimal('25.50'))
 
         public_detail = self.client.get(self.detail_url)
         self.assertNotContains(public_detail, address)
@@ -583,10 +745,56 @@ class SeedOrderTests(TestCase):
         seller_orders = self.client.get(self.orders_url)
         self.assertContains(seller_orders, address)
         self.assertContains(seller_orders, '1 pending request')
+        self.assertContains(
+            seller_orders,
+            reverse('messaging:start', args=[self.buyer.pk]),
+        )
+        self.assertContains(seller_orders, 'Message buyer')
         self.client.force_login(self.buyer)
         buyer_orders = self.client.get(self.orders_url)
         self.assertContains(buyer_orders, address)
         self.assertContains(buyer_orders, 'Pending')
+
+    def test_fractional_order_uses_per_unit_price(self):
+        entry = SeedEntry.objects.create(
+            user=self.seller,
+            name='Grape seeds',
+            kind=SeedEntry.Kind.HAVE,
+            offer_type=SeedEntry.OfferType.SALE,
+            price=Decimal('100.00'),
+            per_unit_price=Decimal('50.00'),
+            quantity=Decimal('2.000'),
+            unit='kg',
+        )
+        self.client.force_login(self.buyer)
+
+        response = self.client.post(reverse('seeds:order', args=[entry.pk]), {
+            'quantity': '0.5',
+            'delivery_address': '12 Garden Road, Cauayan',
+        })
+
+        self.assertRedirects(response, self.orders_url)
+        order = SeedOrder.objects.get(entry=entry)
+        self.assertEqual(order.quantity, Decimal('0.500'))
+        self.assertEqual(order.total_price, Decimal('25.00'))
+
+    def test_editing_legacy_post_preserves_its_listed_total(self):
+        self.client.force_login(self.seller)
+
+        response = self.client.post(reverse('seeds:edit', args=[self.entry.pk]), {
+            'name': self.entry.name,
+            'kind': self.entry.kind,
+            'offer_type': self.entry.offer_type,
+            'per_unit_price': str(self.entry.unit_price),
+            'quantity': '20',
+            'unit': self.entry.unit,
+            'description': 'Updated description',
+        })
+
+        self.assertRedirects(response, reverse('seeds:my_posts'))
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.price, Decimal('25.50'))
+        self.assertEqual(self.entry.per_unit_price, Decimal('1.275'))
 
     def test_invalid_quantity_or_address_does_not_create_order(self):
         self.client.force_login(self.buyer)
@@ -597,7 +805,7 @@ class SeedOrderTests(TestCase):
 
         response = self.submit_order(quantity=0)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Ensure this value is greater than or equal to 1.')
+        self.assertContains(response, 'Ensure this value is greater than or equal to 0.001.')
 
         response = self.submit_order(quantity=2, address='   ')
         self.assertEqual(response.status_code, 200)
@@ -691,12 +899,12 @@ class SeedOrderTests(TestCase):
             'name': self.entry.name,
             'kind': self.entry.kind,
             'offer_type': self.entry.offer_type,
-            'price': self.entry.price,
+            'per_unit_price': self.entry.unit_price,
             'quantity': 4,
             'unit': self.entry.unit,
         })
         self.assertEqual(edit_response.status_code, 200)
-        self.assertContains(edit_response, 'Quantity cannot be lower than the 5 packets already sold or traded.')
+        self.assertContains(edit_response, 'Quantity cannot be lower than 5 packets already sold or traded.')
 
         delete_response = self.client.post(
             reverse('seeds:delete', args=[self.entry.pk]),
@@ -832,6 +1040,12 @@ class SeedRatingAndTradeTests(TestCase):
         self.assertEqual(trade.status, SeedTradeRequest.Status.PENDING)
 
         self.client.force_login(self.owner)
+        incoming_requests = self.client.get(self.orders_url)
+        self.assertContains(
+            incoming_requests,
+            reverse('messaging:start', args=[self.requester.pk]),
+        )
+        self.assertContains(incoming_requests, 'Message requester')
         self.client.post(reverse('seeds:trade_action', args=[trade.pk, 'accept']))
         trade.refresh_from_db()
         self.assertEqual(trade.status, SeedTradeRequest.Status.ACCEPTED)
@@ -847,12 +1061,18 @@ class SeedRatingAndTradeTests(TestCase):
         self.assertTrue(trade.requester_confirmed_completion)
 
         self.assertEqual(self.client.get(detail_url).context['entry'].available_quantity, 6)
-        self.assertTrue(self.client.get(detail_url).context['can_rate'])
+        detail = self.client.get(detail_url)
+        self.assertFalse(detail.context['can_rate'])
+        self.assertNotContains(detail, 'Rate this post')
 
         self.client.force_login(self.requester)
-        self.assertTrue(self.client.get(detail_url).context['can_rate'])
-        self.client.post(reverse('seeds:rate', args=[want_entry.pk]), {'score': '4'})
-        self.assertEqual(SeedRating.objects.get(entry=want_entry, user=self.requester).score, 4)
+        response = self.client.post(
+            reverse('seeds:rate', args=[want_entry.pk]),
+            {'score': '4'},
+            follow=True,
+        )
+        self.assertContains(response, 'Want posts cannot be rated.')
+        self.assertFalse(SeedRating.objects.filter(entry=want_entry).exists())
 
     def test_trade_completion_checks_remaining_quantity(self):
         trade_entry = SeedEntry.objects.create(

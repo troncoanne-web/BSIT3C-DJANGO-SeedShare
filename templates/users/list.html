@@ -138,8 +138,8 @@
                         </td>
                         <td>
                             <div class="d-flex gap-1">
-                                <a href="#"
-                                   class="btn btn-ghost-secondary btn-icon btn-sm"
+                                <button type="button"
+                                   class="btn btn-outline-primary btn-sm"
                                    data-bs-toggle="modal"
                                    data-bs-target="#editUserModal"
                                    data-mode="edit"
@@ -150,18 +150,20 @@
                                    data-email="{{ u.email }}"
                                    data-active="{{ u.is_active|yesno:'true,false' }}"
                                    data-staff="{{ u.is_staff|yesno:'true,false' }}"
-                                   title="Edit">
-                                    <i class="ti ti-pencil text-primary"></i>
-                                </a>
-                                <a href="#"
-                                   class="btn btn-ghost-secondary btn-icon btn-sm"
+                                   aria-label="Edit {{ u.username }}">
+                                    Edit
+                                </button>
+                                {% if u != request.user %}
+                                <button type="button"
+                                   class="btn btn-outline-danger btn-sm"
                                    data-bs-toggle="modal"
                                    data-bs-target="#deleteUserModal"
                                    data-id="{{ u.id }}"
                                    data-name="{{ u.username }}"
-                                   title="Delete">
-                                    <i class="ti ti-trash text-danger"></i>
-                                </a>
+                                   aria-label="Delete {{ u.username }}">
+                                    Delete
+                                </button>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>

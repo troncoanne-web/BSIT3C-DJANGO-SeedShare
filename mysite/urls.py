@@ -18,14 +18,14 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-from apps.seeds.views import seed_list
+from django.views.generic import RedirectView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('', seed_list, name='public_seed_list'),
+    path('', RedirectView.as_view(pattern_name='login', permanent=False), name='site_home'),
     path('', include('apps.core.urls')),
     path('users/', include('apps.users.urls')),
-    path('info/', include('apps.info.urls')),
+    path('messages/', include('apps.messaging.urls')),
     path('seeds/', include('apps.seeds.urls')),
 ]
 

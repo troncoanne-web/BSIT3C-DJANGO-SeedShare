@@ -1,4 +1,5 @@
 {% extends "theme/base.html" %}
+{% load seed_units %}
 
 {% block title %}{{ entry.name }} | SeedShare{% endblock %}
 
@@ -75,8 +76,8 @@
       {% endif %}
 
       {% if entry.kind == 'have' and entry.offer_type == 'sale' %}
-      <p class="h3">Price: {{ entry.price }} for {{ entry.quantity }} {{ entry.unit }}</p>
-      <p class="text-secondary">This price is prorated when you order a smaller quantity.</p>
+      <p class="h3">Price: {{ entry.unit_price|floatformat:2 }} per {{ entry.unit }}</p>
+      <p class="text-secondary">Full listed quantity: {{ entry.quantity|floatformat:"-3" }} {{ entry.unit|unit_for_quantity:entry.quantity }} ({{ entry.listed_total_price }})</p>
       {% elif entry.kind == 'have' and entry.offer_type == 'free' %}
       <p class="h3">Offered for free</p>
       {% elif entry.kind == 'have' and entry.offer_type == 'trade' %}
@@ -91,7 +92,7 @@
       <dl class="row mt-4">
         <dt class="col-sm-3">Quantity</dt>
         <dd class="col-sm-9">
-          {{ entry.available_quantity }} {{ entry.unit }} available
+          {{ entry.available_quantity|floatformat:"-3" }} {{ entry.unit|unit_for_quantity:entry.available_quantity }} available
         </dd>
         {% if entry.location %}
         <dt class="col-sm-3">Location</dt>
@@ -147,9 +148,9 @@
             {% if existing_rating %}Update rating{% else %}Submit rating{% endif %}
           </button>
         </form>
-        {% elif user.is_authenticated %}
+        {% elif entry.kind != 'want' and user.is_authenticated %}
         <p class="text-secondary small mb-0">You can rate this post after you and the other participant confirm a sale or trade is complete.</p>
-        {% else %}
+        {% elif entry.kind != 'want' %}
         <p class="text-secondary small mb-0">Sign in and complete a sale or trade to rate this post.</p>
         {% endif %}
       </section>
@@ -183,6 +184,14 @@
       {% if user.is_authenticated and user == entry.user %}
       <a class="btn btn-primary" href="{% url 'seeds:edit' entry.pk %}">
         <i class="fas fa-edit me-1"></i> Edit your post
+      </a>
+      {% elif user.is_authenticated %}
+      <a class="btn btn-outline-primary" href="{% url 'messaging:start' entry.user.pk %}">
+        <i class="fas fa-envelope me-1"></i> Message {{ entry.user.username }}
+      </a>
+      {% else %}
+      <a class="btn btn-outline-primary" href="{% url 'login' %}?next={% url 'messaging:start' entry.user.pk %}">
+        <i class="fas fa-envelope me-1"></i> Sign in to message {{ entry.user.username }}
       </a>
       {% endif %}
     </div>

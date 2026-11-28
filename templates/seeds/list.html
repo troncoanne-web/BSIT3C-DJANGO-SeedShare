@@ -1,4 +1,5 @@
 {% extends "theme/base.html" %}
+{% load seed_units %}
 
 {% block content %}
 <div class="container-xl">
@@ -83,7 +84,7 @@
             {% if entry.kind == 'have' and entry.offer_type %}
             <div class="small fw-semibold">
               {% if entry.offer_type == 'sale' %}
-              For sale: {{ entry.price }} (for {{ entry.quantity }} {{ entry.unit }})
+              For sale: {{ entry.unit_price|floatformat:2 }} per {{ entry.unit }}
               {% elif entry.offer_type == 'free' %}
               Free
               {% elif entry.offer_type == 'trade' %}
@@ -93,7 +94,7 @@
             {% endif %}
             <div class="small text-secondary">
               Quantity:
-              {{ entry.available_quantity }} {{ entry.unit }} available
+              {{ entry.available_quantity|floatformat:"-3" }} {{ entry.unit|unit_for_quantity:entry.available_quantity }} available
               {% if entry.location %}<span class="mx-1">·</span>{{ entry.location }}{% endif %}
             </div>
             <div class="small text-secondary mt-1">Posted by {{ entry.user.get_full_name|default:entry.user.username }}</div>

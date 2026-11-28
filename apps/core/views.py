@@ -11,6 +11,8 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
+from apps.messaging.models import Message
+from apps.seeds.models import SeedEntry, SeedOrder, SeedTradeRequest
 from apps.users.forms import ProfileSettingsForm
 from apps.users.models import UserProfile
 
@@ -153,7 +155,38 @@ def logout_view(request):
 
 @login_required(login_url='login')
 def home(request):
-    return render(request, 'home.html')
+    user = request.user
+    recent_seed_posts = (
+        SeedEntry.objects.select_related('user')
+        .order_by('-created_at')[:5]
+    )
+    incoming_orders = (
+        SeedOrder.objects.filter(
+            entry__user=user,
+            status=SeedOrder.Status.PENDING,
+        )
+        .select_related('entry', 'buyer')
+        .order_by('-created_at')[:5]
+    )
+    incoming_trades = (
+        SeedTradeRequest.objects.filter(
+            entry__user=user,
+            status=SeedTradeRequest.Status.PENDING,
+        )
+        .select_related('entry', 'requester')
+        .order_by('-created_at')[:5]
+    )
+    unread_messages = (
+        Message.objects.filter(recipient=user, read_at__isnull=True)
+        .select_related('conversation', 'sender')
+        .order_by('-created_at')[:5]
+    )
+    return render(request, 'home.html', {
+        'recent_seed_posts': recent_seed_posts,
+        'incoming_orders': incoming_orders,
+        'incoming_trades': incoming_trades,
+        'unread_messages': unread_messages,
+    })
 
 
 @login_required(login_url='login')

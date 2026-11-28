@@ -12,7 +12,6 @@ from django.db import models
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 
-
 def seed_image_upload_path(instance, filename):
     extension = Path(filename).suffix.lower()
     return f'seed_images/{instance.entry_id}/{uuid4().hex}{extension}'
@@ -53,14 +52,23 @@ class SeedEntry(models.Model):
         null=True,
         validators=[MinValueValidator(0.01)],
     )
+    per_unit_price = models.DecimalField(
+        max_digits=20,
+        decimal_places=12,
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(Decimal('0.000000000001'))],
+    )
     trade_for = models.TextField(blank=True)
     variety = models.CharField(max_length=120, blank=True)
     description = models.TextField(blank=True)
-    quantity = models.PositiveIntegerField(
+    quantity = models.DecimalField(
+        max_digits=13,
+        decimal_places=3,
         default=1,
-        validators=[MinValueValidator(1)],
+        validators=[MinValueValidator(Decimal('0.001'))],
     )
-    unit = models.CharField(max_length=40, default='seeds')
+    unit = models.CharField(max_length=40, default='seed')
     location = models.CharField(max_length=255, blank=True)
     request_status = models.CharField(
         max_length=10,
@@ -78,12 +86,27 @@ class SeedEntry(models.Model):
         return f'{self.name} ({self.get_kind_display()})'
 
     def price_for_quantity(self, quantity):
-        if self.price is None:
-            raise ValueError('A sale price is required to calculate an order total.')
-        return (Decimal(self.price) * quantity / self.quantity).quantize(
+        unit_price = self.unit_price
+        if unit_price is None:
+            raise ValueError('A per-unit sale price is required to calculate an order total.')
+        return (unit_price * Decimal(quantity)).quantize(
             Decimal('0.01'),
             rounding=ROUND_HALF_UP,
         )
+
+    @property
+    def unit_price(self):
+        if self.per_unit_price is not None:
+            return self.per_unit_price
+        if self.price is None or not self.quantity:
+            return None
+        return Decimal(self.price) / Decimal(self.quantity)
+
+    @property
+    def listed_total_price(self):
+        if self.price is not None:
+            return self.price
+        return self.price_for_quantity(self.quantity)
 
 
 class SeedImage(models.Model):
@@ -128,7 +151,11 @@ class SeedOrder(models.Model):
         related_name='seed_orders',
         on_delete=models.PROTECT,
     )
-    quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    quantity = models.DecimalField(
+        max_digits=13,
+        decimal_places=3,
+        validators=[MinValueValidator(Decimal('0.001'))],
+    )
     delivery_address = models.TextField(max_length=1000)
     total_price = models.DecimalField(max_digits=10, decimal_places=2)
     buyer_confirmed_completion = models.BooleanField(default=False)
@@ -165,7 +192,11 @@ class SeedTradeRequest(models.Model):
         related_name='seed_trade_requests',
         on_delete=models.PROTECT,
     )
-    quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    quantity = models.DecimalField(
+        max_digits=13,
+        decimal_places=3,
+        validators=[MinValueValidator(Decimal('0.001'))],
+    )
     offer_description = models.TextField(max_length=1000)
     status = models.CharField(
         max_length=10,
